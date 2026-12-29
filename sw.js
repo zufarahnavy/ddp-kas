@@ -1,0 +1,12 @@
+/* sw.js — Menyimpan berkas tampilan agar aplikasi terbuka cepat. Data dari server TIDAK PERNAH disimpan di sini.
+ * Naikkan VERSI (dan ?v= di index.html serta js/config.js) setiap kali tampilan diperbarui. */
+var AWALAN = 'ddp-kas-', VERSI = '1.0.0', CACHE = AWALAN + VERSI, Q = '?v=' + VERSI;
+var INTI = ['./', 'css/app.css' + Q].concat('config hitung qr ikon inti grafik hal-masuk hal-dashboard hal-laporan hal-input hal-tempo hal-rekap hal-dokumen hal-master hal-akses hal-atur app pdf xlsx'.split(' ').map(function (n) { return 'js/' + n + '.js' + Q; }), ['css/tabel.css' + Q, 'pustaka/tabulator.min.js' + Q, 'img/logo.webp' + Q, 'img/mobil.webp' + Q, 'img/hero-gudang.webp' + Q, 'img/hero-dapur.webp' + Q, 'img/hero-buku.webp' + Q, 'fonts/inter-Regular.woff2', 'fonts/inter-Medium.woff2', 'fonts/inter-SemiBold.woff2', 'fonts/inter-Bold.woff2', 'fonts/poppins-SemiBold.woff2', 'fonts/poppins-Bold.woff2', 'manifest.webmanifest', 'img/favicon.png', 'img/ikon-192.png']);
+self.addEventListener('install', function (e) { e.waitUntil(caches.open(CACHE).then(function (c) { return Promise.all(INTI.map(function (u) { return c.add(new Request(u, { cache: 'reload' })).catch(function () { }); })); }).then(function () { return self.skipWaiting(); })); });
+self.addEventListener('activate', function (e) { e.waitUntil(caches.keys().then(function (k) { return Promise.all(k.filter(function (n) { return n.indexOf(AWALAN) === 0 && n !== CACHE; }).map(function (n) { return caches.delete(n); })); }).then(function () { return self.clients.claim(); })); });
+self.addEventListener('fetch', function (e) {
+  var r = e.request, u = new URL(r.url); if (r.method !== 'GET' || u.origin !== location.origin) return;
+  if (r.mode === 'navigate') { e.respondWith(fetch(r).then(function (h) { if (h.ok) { var s = h.clone(); caches.open(CACHE).then(function (c) { c.put('./', s); }); } return h; }).catch(function () { return caches.match('./', { cacheName: CACHE }); })); return; }
+  if (/js\/config\.js/.test(u.pathname)) { e.respondWith(fetch(r).then(function (h) { if (h.ok) { var s = h.clone(); caches.open(CACHE).then(function (c) { c.put(r, s); }); } return h; }).catch(function () { return caches.match(r); })); return; }
+  e.respondWith(caches.match(r, { cacheName: CACHE }).then(function (ada) { return ada || fetch(r).then(function (h) { if (h.ok) { var s = h.clone(); caches.open(CACHE).then(function (c) { c.put(r, s); }); } return h; }); }));
+});
