@@ -8,7 +8,7 @@ window.DemoBackend = function (G) {
  * Config.gs — Versi, struktur tabel, peran bawaan, dan aturan bawaan.
  * Tidak ada rahasia di berkas ini. Semua rahasia hidup di Script Properties.
  * ===================================================================== */
-var APP_VERSI = '1.0.0';
+var APP_VERSI = '1.0.2';
 var APP_NAMA = 'DDP Kas Harian';
 
 /* Struktur tabel. Kolom pertama selalu kunci. Akhiran # = angka (lainnya disimpan sebagai teks agar nol di depan & tanggal tidak berubah). */
@@ -183,6 +183,7 @@ var HT = (function () {
   /* ---------- pengurai teks WA / Excel ---------- */
   function rapi(s) { return String(s || '').replace(/[*_~`>]/g, ' ').replace(/[\u00a0\t]+/g, ' ').replace(/\s+/g, ' ').trim(); }
   function kunciNama(s) { return rapi(s).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
+  function pantauBaru(s) { return /^(beras|minyak)( |$)/.test(kunciNama(s)); }   // nama baru yang langsung ikut laba beras dan minyak
   function kapital(s) { s = rapi(s); return s.replace(/(^|\s)([a-z])/g, function (m, a, b) { return a + b.toUpperCase(); }); }
   var ANGKA = '(?:rp\\.?\\s*)?\\d[\\d.,]*(?:\\s*(?:rb|ribu|jt|juta))?(?:\\s*[+]\\s*(?:rp\\.?\\s*)?\\d[\\d.,]*)*';
   var RE_BELAKANG = new RegExp('^(.*?[^\\d\\s=:.,+-].*?)\\s*(?:[=:]|\\s-\\s|\\s)\\s*(' + ANGKA + ')\\s*(?:,-)?$', 'i');
@@ -267,7 +268,7 @@ var HT = (function () {
   }
 
   return { bulat: bulat, ribuan: ribuan, rupiah: rupiah, ringkasRp: ringkasRp, nominal: nominal, terisi: terisi, diterima: diterima, ringkas: ringkas, uraiTeks: uraiTeks, teksWA: teksWA, terbilang: terbilang,
-    kunciNama: kunciNama, kapital: kapital, sahTgl: sahTgl, tambahHari: tambahHari, selisihHari: selisihHari, hariKe: hariKe, awalBulan: awalBulan, akhirBulan: akhirBulan, tambahBulan: tambahBulan, awalMinggu: awalMinggu,
+    kunciNama: kunciNama, pantauBaru: pantauBaru, kapital: kapital, sahTgl: sahTgl, tambahHari: tambahHari, selisihHari: selisihHari, hariKe: hariKe, awalBulan: awalBulan, akhirBulan: akhirBulan, tambahBulan: tambahBulan, awalMinggu: awalMinggu,
     tgl: tgl, rentang: rentang, namaBulan: namaBulan, bacaTgl: bacaTgl, BLN: BLN, BLN3: BLN3, HARI: HARI };
 })();
 
@@ -756,7 +757,7 @@ var JENIS = { barang: 'Barang', orang: 'Orang', toko: 'Toko' };
 function cariNama_(t, nama) { var k = HT.kunciNama(nama); return DB.semua(t).filter(function (n) { return hidup_(n) && HT.kunciNama(n.nama) === k; })[0] || null; }
 function namaCepat_(ctx, nama, metode) {
   nama = teks_(nama, 60); if (!HT.kunciNama(nama)) return null; var n = cariNama_('NAMA_BELANJA', nama); if (n) return n; wajibBoleh_(ctx, 'master', 'tambah');
-  n = { id_nama: idBaru_('N'), nama: nama, jenis: metode === 'tempo' ? 'orang' : 'barang', pantau_margin: 0, aktif: 1, baru: 1, arsip: 0, dibuat_oleh: ctx.user.id_user, dibuat: kini_() };
+  n = { id_nama: idBaru_('N'), nama: nama, jenis: metode === 'tempo' ? 'orang' : 'barang', pantau_margin: HT.pantauBaru(nama) ? 1 : 0, aktif: 1, baru: 1, arsip: 0, dibuat_oleh: ctx.user.id_user, dibuat: kini_() };
   DB.tambah('NAMA_BELANJA', [n]); catat_(ctx, 'Tambah nama belanja dari laporan', n.id_nama, '', nama); return n;
 }
 function dapurCepat_(ctx, nama) {
@@ -1313,8 +1314,8 @@ A['data.impor'] = { owner: true, tulis: true, fn: function (ctx, p) {
  * ===================================================================== */
 var A = typeof A === 'undefined' ? {} : A;                                  // daftar aksi API, dibagi semua berkas (urutan berkas bebas)
 var CONTOH_TETAP = {
-  '2026-12-15': { dana: 10000000, alasan: 'Sesuai uang yang diterima di kas', bm: 7390600, cash: [['Minyak Goreng', 2430000], ['Beras', 4511200], ['Kacang Tanah', 1053000]], ops: [['Admin Bank', 10000]], tempo: [['Bu Nani Sayur', 860250], ['Bella Bumbu', 98000], ['Haji Mursid Daging', 31600000], ['Buncis', 385000], ['Bi Enci Buah', 690000], ['Yayuk Telur', 240000], ['Tempe Pak Ujang', 960000]], cair: [['Dapur Melati', 10271000, 50750, 'Selisih timbangan sayur'], ['Dapur Kenanga', 18927500], ['Dapur Cempaka', 14290000], ['Dapur Dahlia', 1679500]] },
-  '2026-12-16': { dana: 9885000, alasan: 'Disesuaikan dengan uang yang diterima', bm: 9120400, cash: [['Minyak Goreng', 2916000], ['Beras', 5640000], ['Gula Pasir', 1340000]], ops: [['BBM', 50000], ['Plastik Kemasan', 37500], ['Parkir', 25000]], tempo: [['Bu Nani Sayur', 910500], ['Bella Bumbu', 1260000], ['Haji Mursid Daging', 27243500], ['Buncis', 410000], ['Bi Enci Buah', 520000], ['Yayuk Telur', 250000], ['Tempe Pak Ujang', 480000]], cair: [['Dapur Melati', 10420000], ['Dapur Kenanga', 17310000], ['Dapur Cempaka', 13707000], ['Dapur Dahlia', 1660000]] }
+  '2026-12-15': { dana: 10000000, alasan: 'Sesuai uang yang diterima di kas', bm: 7390600, cash: [['Minyak Goreng', 2430000], ['Beras', 4511200], ['Kacang Tanah', 1053000]], ops: [['Admin Bank', 10000]], tempo: [['Bu Nani Sayur', 860250], ['Bella Bumbu', 98000], ['Haji Mursid Daging', 31600000], ['Buncis', 385000], ['Bi Enci Buah', 690000], ['Yayuk Telur', 240000], ['Tempe Pak Ujang', 960000]], cair: [['Dapur Melati', 10271000], ['Dapur Kenanga', 18927500], ['Dapur Cempaka', 14290000], ['Dapur Dahlia', 1679500]] },
+  '2026-12-16': { dana: 10334750, alasan: 'Sisa pencairan 15 Desember', bm: 9120400, cash: [['Minyak Goreng', 2916000], ['Beras', 5640000], ['Gula Pasir', 1340000]], ops: [['BBM', 50000], ['Plastik Kemasan', 37500], ['Parkir', 25000]], tempo: [['Bu Nani Sayur', 910500], ['Bella Bumbu', 1260000], ['Haji Mursid Daging', 27243500], ['Buncis', 410000], ['Bi Enci Buah', 520000], ['Yayuk Telur', 250000], ['Tempe Pak Ujang', 480000]], cair: [['Dapur Melati', 10420000], ['Dapur Kenanga', 17310000], ['Dapur Cempaka', 13707000], ['Dapur Dahlia', 1660000]] }
 };
 function isiContoh_(opsi) {
   opsi = opsi || {}; if (laporanAktif_().length) tolak_('Data contoh hanya bisa diisi saat belum ada laporan.');
@@ -1330,7 +1331,7 @@ function isiContoh_(opsi) {
     _PALSU = t + 'T09:1' + antara(0, 9, 1) + ':00';
     if (sebelum) {                                       // penyelesaian H+1: dana cair & bayar tempo hari sebelumnya
       var lb = paket_(DB.ambil('LAPORAN_HARIAN', sebelum.id)), ts = CONTOH_TETAP[lb.tanggal], tunda = !ts && sisaHari < 9 && sisaHari % 4 === 1;
-      A['h1.simpan'].fn(cG, { tanggal: t, cair: lb.cair.map(function (c, q) { var pt = ts ? (ts.cair[q][2] || 0) : acak() < 0.07 ? antara(15000, 90000, 5000) : 0; return { id: c.id, nilai: c.estimasi, potongan: pt, alasan: pt ? (ts ? ts.cair[q][3] : ['Selisih timbangan', 'Barang diretur', 'Biaya transfer'][antara(0, 2, 1)]) : '' }; }),
+      A['h1.simpan'].fn(cG, { tanggal: HT.tambahHari(lb.tanggal, 1), cair: lb.cair.map(function (c, q) { var pt = ts ? (ts.cair[q][2] || 0) : acak() < 0.07 ? antara(15000, 90000, 5000) : 0; return { id: c.id, nilai: c.estimasi, potongan: pt, alasan: pt ? (ts ? ts.cair[q][3] : ['Selisih timbangan', 'Barang diretur', 'Kurang kirim'][antara(0, 2, 1)]) : '' }; }),
         bayar: lb.belanja.filter(function (x) { return x.metode === 'tempo'; }).map(function (x, q) { return { id: x.id, nominal: tunda && x.nama === 'Bella Bumbu' ? 0 : tunda && /Mursid/.test(x.nama) ? Math.round(x.nominal * 0.8 / 50000) * 50000 : x.nominal }; }) });
     }
     var dasar = dasarKas_(t), punyaSaldo = !!sebelum, belanja = [], ops, cair;

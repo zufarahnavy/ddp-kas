@@ -1,6 +1,15 @@
-# Panduan Pasang DDP Kas Harian 1.0.0
+# Panduan Pasang DDP Kas Harian 1.0.2
 
-Perlu waktu sekitar 40 sampai 60 menit, dikerjakan di laptop. Yang disiapkan: akun Google pemilik aplikasi, akun GitHub, sepuluh berkas backend, dan `ddp-kas-harian.zip`.
+Perlu waktu sekitar 40 sampai 60 menit, dikerjakan di laptop. Yang disiapkan: akun Google pemilik aplikasi, akun GitHub, dan `ddp-kas-harian-lengkap.zip`.
+
+Ekstrak ZIP itu dulu. Isi folder `ddp-kas-harian`:
+
+| Isi | Kegunaan |
+|---|---|
+| `backend/` | Sepuluh berkas server, ditempel ke Google Apps Script |
+| `frontend/` | Tampilan aplikasi, dikirim ke GitHub |
+| `demo/` | Demo satu berkas, cukup klik dua kali |
+| `PANDUAN-PASANG.html` | Panduan ini dengan tombol salin, buka di Chrome |
 
 ## A. Server (Google Apps Script)
 
@@ -8,7 +17,7 @@ Perlu waktu sekitar 40 sampai 60 menit, dikerjakan di laptop. Yang disiapkan: ak
 
 **2. Tampilkan `appsscript.json`.** Klik ikon roda gigi (Setelan proyek), centang *Tampilkan file manifes "appsscript.json" di editor*, lalu kembali ke Editor.
 
-**3. Tempel sepuluh berkas.** Untuk setiap berkas: salin isinya, tempel menggantikan seluruh isi berkas di Apps Script, lalu Ctrl+S.
+**3. Tempel sepuluh berkas.** Berkasnya ada di folder `backend`, buka dengan Notepad. Untuk setiap berkas: salin isinya, tempel menggantikan seluruh isi berkas di Apps Script, lalu Ctrl+S.
 
 | Urutan | Berkas | Catatan |
 |---|---|---|
@@ -35,7 +44,7 @@ Klik Deploy, lalu salin URL yang berakhiran `/exec`.
 
 ## B. Tampilan (GitHub Pages)
 
-**1. Ekstrak `ddp-kas-harian.zip`.** Folder hasil ekstrak langsung berisi `index.html`, `css`, `js`, dan `img`. Folder inilah yang dikirim ke GitHub.
+**1. Buka folder `ddp-kas-harian`, lalu `frontend`.** Di dalamnya ada `index.html`, `css`, `js`, dan `img`. Hanya folder ini yang dikirim ke GitHub.
 
 **2. Isi `js/config.js`.** Buka dengan Notepad, ganti seluruh isinya:
 
@@ -43,7 +52,7 @@ Klik Deploy, lalu salin URL yang berakhiran `/exec`.
 window.CONFIG = {
   GAS_API_URL: 'TEMPEL_URL_EXEC_ANDA_DI_SINI',
   MODE_DEMO: false,
-  VERSI: '1.0.0'
+  VERSI: '1.0.2'
 };
 ```
 
@@ -56,12 +65,12 @@ git config --global user.email "email-akun-github@contoh.com"
 
 **4. Buat repository** di https://github.com/new. Nama `ddp-kas-harian`, pilih **Public**, dan jangan centang README.
 
-**5. Kirim berkas.** Buka folder hasil ekstrak di File Explorer, klik kolom alamat, ketik `powershell`, lalu Enter. Ketik `dir` dan pastikan `index.html` terlihat. Bila tidak terlihat, Anda berada di folder yang salah. Lalu jalankan satu per satu:
+**5. Kirim berkas.** Buka folder `frontend` di File Explorer, klik kolom alamat, ketik `powershell`, lalu Enter. Ketik `dir` dan pastikan `index.html` terlihat. Bila yang terlihat malah folder `backend` dan `frontend`, masuk dulu ke folder `frontend`. Lalu jalankan satu per satu:
 
 ```bash
 git init
 git add .
-git commit -m "DDP Kas Harian 1.0.0"
+git commit -m "DDP Kas Harian 1.0.2"
 git branch -M main
 git remote add origin https://github.com/USERNAME/ddp-kas-harian.git
 git push -u origin main
@@ -117,7 +126,7 @@ Bila curiga ada yang menyalahgunakan sesi, jalankan fungsi `rotasiRahasiaSesi`. 
 | Aplikasi masih berisi data demo | `js/config.js` masih berisi alamat contoh. Isi, lalu kirim ulang ke GitHub |
 | Tidak bisa terhubung ke server | URL harus berakhiran `/exec` dan akses deployment harus **Siapa saja** |
 | Database belum dibuat | `setupAplikasi` belum selesai. Jalankan lagi, data yang ada tidak tertimpa |
-| Situs menampilkan 404 | Yang terkirim bukan folder berisi `index.html`. Ulangi langkah B5 dari folder yang benar |
+| Situs menampilkan 404 | Yang terkirim bukan folder `frontend`. Ulangi langkah B5 dari folder `frontend`, dan pada perintah terakhir pakai `git push -u origin main --force` untuk menimpa isi yang salah |
 | Error "… is not defined" saat menjalankan fungsi | Ada berkas `.gs` yang belum ditempel atau belum disimpan |
 | Data diubah langsung di Sheets tetapi aplikasi tidak berubah | Jalankan `bersihkanCache` |
 | Password Owner hilang dan email tidak bisa dibuka | Jalankan `resetSandiOwner` |

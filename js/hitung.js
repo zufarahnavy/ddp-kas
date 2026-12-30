@@ -114,6 +114,7 @@ var HT = (function () {
   /* ---------- pengurai teks WA / Excel ---------- */
   function rapi(s) { return String(s || '').replace(/[*_~`>]/g, ' ').replace(/[\u00a0\t]+/g, ' ').replace(/\s+/g, ' ').trim(); }
   function kunciNama(s) { return rapi(s).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
+  function pantauBaru(s) { return /^(beras|minyak)( |$)/.test(kunciNama(s)); }   // nama baru yang langsung ikut laba beras dan minyak
   function kapital(s) { s = rapi(s); return s.replace(/(^|\s)([a-z])/g, function (m, a, b) { return a + b.toUpperCase(); }); }
   var ANGKA = '(?:rp\\.?\\s*)?\\d[\\d.,]*(?:\\s*(?:rb|ribu|jt|juta))?(?:\\s*[+]\\s*(?:rp\\.?\\s*)?\\d[\\d.,]*)*';
   var RE_BELAKANG = new RegExp('^(.*?[^\\d\\s=:.,+-].*?)\\s*(?:[=:]|\\s-\\s|\\s)\\s*(' + ANGKA + ')\\s*(?:,-)?$', 'i');
@@ -198,7 +199,7 @@ var HT = (function () {
   }
 
   return { bulat: bulat, ribuan: ribuan, rupiah: rupiah, ringkasRp: ringkasRp, nominal: nominal, terisi: terisi, diterima: diterima, ringkas: ringkas, uraiTeks: uraiTeks, teksWA: teksWA, terbilang: terbilang,
-    kunciNama: kunciNama, kapital: kapital, sahTgl: sahTgl, tambahHari: tambahHari, selisihHari: selisihHari, hariKe: hariKe, awalBulan: awalBulan, akhirBulan: akhirBulan, tambahBulan: tambahBulan, awalMinggu: awalMinggu,
+    kunciNama: kunciNama, pantauBaru: pantauBaru, kapital: kapital, sahTgl: sahTgl, tambahHari: tambahHari, selisihHari: selisihHari, hariKe: hariKe, awalBulan: awalBulan, akhirBulan: akhirBulan, tambahBulan: tambahBulan, awalMinggu: awalMinggu,
     tgl: tgl, rentang: rentang, namaBulan: namaBulan, bacaTgl: bacaTgl, BLN: BLN, BLN3: BLN3, HARI: HARI };
 })();
 if (typeof window !== 'undefined') window.HT = HT;
