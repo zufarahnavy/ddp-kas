@@ -8,7 +8,7 @@ window.DemoBackend = function (G) {
  * Config.gs — Versi, struktur tabel, peran bawaan, dan aturan bawaan.
  * Tidak ada rahasia di berkas ini. Semua rahasia hidup di Script Properties.
  * ===================================================================== */
-var APP_VERSI = '1.0.2';
+var APP_VERSI = '1.0.4';
 var APP_NAMA = 'DDP Kas Harian';
 
 /* Struktur tabel. Kolom pertama selalu kunci. Akhiran # = angka (lainnya disimpan sebagai teks agar nol di depan & tanggal tidak berubah). */
@@ -49,7 +49,7 @@ var PERAN_BAWAAN = [
 /* Aturan bawaan (menu Pengaturan). publik = boleh dibaca sebelum masuk. */
 var ATURAN_BAWAAN = {
   usaha_nama: 'DDP', usaha_alamat: '', usaha_wa: '', usaha_logo: '', url_app: '',
-  hari_awal_minggu: '1', batas_mundur: '3', kunci_setelah_setuju: '1', saldo_pertama: '0',
+  hari_awal_minggu: '0', hari_akhir_minggu: '4', batas_mundur: '3', kunci_setelah_setuju: '1', saldo_pertama: '0',
   email_approval: '1', email_revisi: '1',
   lama_sesi_jam: '8', batas_gagal: '5', menit_kunci: '15',
   cadangan_otomatis: '1', format_nomor: '{URUT}/{KODE}/DDP/{ROMAWI}/{TAHUN}'
@@ -60,7 +60,7 @@ var ATURAN_UJI = {
   usaha_nama: { wajib: true, maks: 60 }, usaha_alamat: { maks: 200 }, usaha_wa: { maks: 20, pola: /^[0-9+\-\s]*$/, pesan: 'Nomor WA hanya boleh berisi angka.' },
   usaha_logo: { maks: 45000, pola: /^(|data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+\/=]+)$/, pesan: 'Logo harus berupa gambar PNG, JPG, atau WebP.' },
   url_app: { maks: 200, pola: /^(|https?:\/\/[^\s]+)$/, pesan: 'Alamat aplikasi harus diawali https://' },
-  hari_awal_minggu: { min: 0, maks_n: 6 }, batas_mundur: { min: 0, maks_n: 60 }, kunci_setelah_setuju: { min: 0, maks_n: 1 }, saldo_pertama: { min: 0, maks_n: 1e13 },
+  hari_awal_minggu: { min: 0, maks_n: 6 }, hari_akhir_minggu: { min: 0, maks_n: 6 }, batas_mundur: { min: 0, maks_n: 60 }, kunci_setelah_setuju: { min: 0, maks_n: 1 }, saldo_pertama: { min: 0, maks_n: 1e13 },
   email_approval: { min: 0, maks_n: 1 }, email_revisi: { min: 0, maks_n: 1 },
   lama_sesi_jam: { min: 1, maks_n: 72 }, batas_gagal: { min: 3, maks_n: 10 }, menit_kunci: { min: 5, maks_n: 120 }, cadangan_otomatis: { min: 0, maks_n: 1 },
   format_nomor: { wajib: true, maks: 80, pola: /\{URUT\}/, pesan: 'Format nomor wajib memuat {URUT}.' }
@@ -130,6 +130,9 @@ var HT = (function () {
   function akhirBulan(s) { var p = s.split('-').map(Number); return keIso(Date.UTC(p[0], p[1], 0)); }
   function tambahBulan(s, n) { var p = s.split('-').map(Number); return keIso(Date.UTC(p[0], p[1] - 1 + n, 1)); }
   function awalMinggu(s, mulai) { var g = (hariKe(s) - (mulai === undefined ? 1 : Number(mulai)) + 7) % 7; return tambahHari(s, -g); }
+  /* Hari kerja: dari hari awal minggu sampai hari kerja terakhir (0 = Minggu … 4 = Kamis). Sisanya libur. */
+  function akhirKerja(awal, akhir) { return tambahHari(awal, terisi(akhir) ? (Number(akhir) - hariKe(awal) + 7) % 7 : 6); }
+  function hariKerja(s, mulai, akhir) { return s <= akhirKerja(awalMinggu(s, mulai), akhir); }
   function tgl(s, gaya) {                       // 'pendek' 16 Des 2026 · 'hari' Rab, 16 Des 2026 · 'penuh' Rabu, 16 Desember 2026 · 'mini' 16 Des
     if (!sahTgl(s)) return '-'; var p = s.split('-').map(Number), h = HARI[hariKe(s)];
     if (gaya === 'mini') return p[2] + ' ' + BLN3[p[1] - 1];
@@ -183,6 +186,7 @@ var HT = (function () {
   /* ---------- pengurai teks WA / Excel ---------- */
   function rapi(s) { return String(s || '').replace(/[*_~`>]/g, ' ').replace(/[\u00a0\t]+/g, ' ').replace(/\s+/g, ' ').trim(); }
   function kunciNama(s) { return rapi(s).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
+  function kasPertama(k) { return !k.dari && !k.sisa && !k.diterima && !k.dibayar; }     // belum ada laporan, saldo awal, atau penyelesaian sebelumnya
   function pantauBaru(s) { return /^(beras|minyak)( |$)/.test(kunciNama(s)); }   // nama baru yang langsung ikut laba beras dan minyak
   function kapital(s) { s = rapi(s); return s.replace(/(^|\s)([a-z])/g, function (m, a, b) { return a + b.toUpperCase(); }); }
   var ANGKA = '(?:rp\\.?\\s*)?\\d[\\d.,]*(?:\\s*(?:rb|ribu|jt|juta))?(?:\\s*[+]\\s*(?:rp\\.?\\s*)?\\d[\\d.,]*)*';
@@ -268,7 +272,7 @@ var HT = (function () {
   }
 
   return { bulat: bulat, ribuan: ribuan, rupiah: rupiah, ringkasRp: ringkasRp, nominal: nominal, terisi: terisi, diterima: diterima, ringkas: ringkas, uraiTeks: uraiTeks, teksWA: teksWA, terbilang: terbilang,
-    kunciNama: kunciNama, pantauBaru: pantauBaru, kapital: kapital, sahTgl: sahTgl, tambahHari: tambahHari, selisihHari: selisihHari, hariKe: hariKe, awalBulan: awalBulan, akhirBulan: akhirBulan, tambahBulan: tambahBulan, awalMinggu: awalMinggu,
+    kunciNama: kunciNama, pantauBaru: pantauBaru, kasPertama: kasPertama, kapital: kapital, sahTgl: sahTgl, tambahHari: tambahHari, selisihHari: selisihHari, hariKe: hariKe, awalBulan: awalBulan, akhirBulan: akhirBulan, tambahBulan: tambahBulan, awalMinggu: awalMinggu, akhirKerja: akhirKerja, hariKerja: hariKerja,
     tgl: tgl, rentang: rentang, namaBulan: namaBulan, bacaTgl: bacaTgl, BLN: BLN, BLN3: BLN3, HARI: HARI };
 })();
 
@@ -644,7 +648,7 @@ function cekPin_(ctx, pin) {
 
 /* Satu panggilan untuk seluruh kerangka aplikasi. */
 A['auth.boot'] = { bebas: true, fn: function (ctx) {
-  var me = meDari_(ctx.user), a = {}; ['usaha_nama', 'usaha_logo', 'usaha_alamat', 'usaha_wa', 'hari_awal_minggu', 'batas_mundur', 'kunci_setelah_setuju', 'url_app'].forEach(function (k) { a[k] = aturan_(k); });
+  var me = meDari_(ctx.user), a = {}; ['usaha_nama', 'usaha_logo', 'usaha_alamat', 'usaha_wa', 'hari_awal_minggu', 'hari_akhir_minggu', 'batas_mundur', 'kunci_setelah_setuju', 'url_app'].forEach(function (k) { a[k] = aturan_(k); });
   return { me: me, izin: izinPeran_(ctx.user.id_peran), aturan: a, hari_ini: hariIni_(), zona: Session.getScriptTimeZone(), versi: APP_VERSI, tanda: me.wajib_ganti ? {} : tandaMenu_(ctx) };
 } };
 
@@ -692,7 +696,7 @@ function simpanAturan_(ctx, k, v) {
   if (r) DB.ubah('ATURAN', k, isi); else { isi.kunci = k; DB.tambah('ATURAN', [isi]); }
   var logo = k === 'usaha_logo'; catat_(ctx, 'Ubah pengaturan', k, logo ? '(gambar)' : lama, logo ? (v ? '(gambar baru)' : 'dihapus') : v);
 }
-A['aturan.simpan'] = { owner: true, tulis: true, fn: function (ctx, p) { Object.keys(p.isi || {}).forEach(function (k) { simpanAturan_(ctx, k, p.isi[k]); }); return true; } };
+A['aturan.simpan'] = { owner: true, tulis: true, fn: function (ctx, p) { var a = aturan_('saldo_pertama'); Object.keys(p.isi || {}).forEach(function (k) { simpanAturan_(ctx, k, p.isi[k]); }); if (aturan_('saldo_pertama') !== a) rambatkan_(''); return true; } };
 
 /* ===== Laporan.gs ===== */
 /* =====================================================================
@@ -840,12 +844,12 @@ A['laporan.simpan'] = { tulis: true, fn: function (ctx, p) {
   [['penyesuaian', py], ['dana', dana]].forEach(function (x) { if (!isFinite(x[1]) || Math.floor(x[1]) !== x[1] || Math.abs(x[1]) > 1e12) f[x[0]] = 'Harus berupa angka.'; });
   if (dana < 0 && dana !== dasar.dana) f.dana = 'Dana tambahan tidak boleh minus.'; var bm = angkaIsi_(p.cair_bm, 'Pencairan beras dan minyak', f, 'cair_bm', false);
   if (kirim) {
-    if (py && ap.length < 3) f.alasan_penyesuaian = 'Alasan penyesuaian wajib diisi.'; if (dana !== dasar.dana && ad.length < 3) f.alasan_dana = 'Berbeda dari hitungan sistem (' + HT.rupiah(dasar.dana) + '). Tulis alasannya.';
+    if (py && ap.length < 3) f.alasan_penyesuaian = 'Alasan penyesuaian wajib diisi.'; if (dana !== dasar.dana && ad.length < 3 && !HT.kasPertama(dasar)) f.alasan_dana = 'Berbeda dari hitungan sistem (' + HT.rupiah(dasar.dana) + '). Tulis alasannya.';
     var adaCash = isiB.some(function (b) { return b.metode === 'cash'; }), adaTempo = isiB.some(function (b) { return b.metode === 'tempo'; });
     [['cash', adaCash], ['tempo', adaTempo], ['ops', isiO.length], ['cair', isiC.length]].forEach(function (x) { if (!x[1] && !z[x[0]]) f['kosong.' + x[0]] = 'Bagian ini kosong. Isi, atau centang Tidak ada transaksi.'; });
   }
   if (Object.keys(f).length) tolak_('Ada ' + Object.keys(f).length + ' isian yang perlu diperbaiki.', f);
-  var id = l ? l.id_laporan : idBaru_('L'), ubahSetuju = l && l.status === STATUS.SETUJU, isi = { sisa_kas_sistem: dasar.sisa, dana_sistem: dasar.dana, penyesuaian: py, alasan_penyesuaian: py ? ap : '', dana_tambahan: dana, alasan_dana: dana !== dasar.dana ? ad : '', cair_beras_minyak: bm, catatan: teks_(p.catatan, 500), kosong: JSON.stringify({ cash: z.cash ? 1 : 0, tempo: z.tempo ? 1 : 0, ops: z.ops ? 1 : 0, cair: z.cair ? 1 : 0 }), diubah_oleh: ctx.user.id_user, diubah: kini_(), kunci_simpan: teks_(p.kunci, 40), perlu_tinjau: 0, alasan_tinjau: '', versi: (l ? Number(l.versi || 0) : 0) + 1 };
+  var id = l ? l.id_laporan : idBaru_('L'), ubahSetuju = l && l.status === STATUS.SETUJU, isi = { sisa_kas_sistem: dasar.sisa, dana_sistem: dasar.dana, penyesuaian: py, alasan_penyesuaian: py ? ap : '', dana_tambahan: dana, alasan_dana: dana !== dasar.dana ? ad || (HT.kasPertama(dasar) ? 'Uang kas sebelum laporan pertama' : '') : '', cair_beras_minyak: bm, catatan: teks_(p.catatan, 500), kosong: JSON.stringify({ cash: z.cash ? 1 : 0, tempo: z.tempo ? 1 : 0, ops: z.ops ? 1 : 0, cair: z.cair ? 1 : 0 }), diubah_oleh: ctx.user.id_user, diubah: kini_(), kunci_simpan: teks_(p.kunci, 40), perlu_tinjau: 0, alasan_tinjau: '', versi: (l ? Number(l.versi || 0) : 0) + 1 };
   if (kirim) { isi.status = STATUS.TUNGGU; isi.waktu_kirim = kini_(); isi.disetujui_oleh = ''; isi.waktu_approve = ''; } else if (!l) isi.status = STATUS.DRAFT;
   if (l) DB.ubah('LAPORAN_HARIAN', id, isi); else { isi.id_laporan = id; isi.tanggal = tgl; isi.dibuat_oleh = ctx.user.id_user; isi.dibuat = kini_(); isi.arsip = 0; DB.tambah('LAPORAN_HARIAN', [isi]); }
   var catat = [];
@@ -940,7 +944,7 @@ A['tempo.bayar'] = { tulis: true, izin: ['tempo', 'ubah'], fn: function (ctx, p)
 A['tempo.batal'] = { tulis: true, izin: ['tempo', 'ubah'], fn: function (ctx, p) { var y = DB.ambil('PEMBAYARAN', p.id); if (!y || Number(y.batal)) throw galat_('NOT_FOUND', 'Pembayaran tidak ditemukan.'); setBayar_(ctx, y.id_belanja, y.tanggal, 0); rambatkan_(y.tanggal); return true; } };
 
 /* ---------- dashboard & rekap: hanya laporan berstatus Disetujui ---------- */
-function jumlah_(daftar) { var o = { hari: daftar.length, cash: 0, tempo: 0, operasional: 0, cair: 0, keluar: 0, laba_kotor: 0, laba_bersih: 0, potongan: 0, estimasi: 0, beli_pantau: 0, cair_bm: 0, laba_bm: 0, ada_estimasi: 0 }; daftar.forEach(function (l) { Object.keys(o).forEach(function (k) { if (k !== 'hari' && k !== 'ada_estimasi') o[k] += l.r[k] || 0; }); if (l.r.label !== 'Realisasi') o.ada_estimasi++; }); if (daftar.length) { o.saldo_awal = daftar[0].r.saldo_awal; o.saldo_akhir = daftar[daftar.length - 1].r.saldo_bersih; } else { o.saldo_awal = 0; o.saldo_akhir = 0; } return o; }
+function jumlah_(daftar) { var o = { hari: daftar.length, cash: 0, tempo: 0, operasional: 0, cair: 0, keluar: 0, laba_kotor: 0, laba_bersih: 0, potongan: 0, estimasi: 0, beli_pantau: 0, cair_bm: 0, laba_bm: 0, ada_estimasi: 0 }; daftar.forEach(function (l) { Object.keys(o).forEach(function (k) { if (k !== 'hari' && k !== 'ada_estimasi') o[k] += l.r[k] || 0; }); if (l.r.label !== 'Realisasi') o.ada_estimasi++; }); o.n_bm = daftar.filter(function (l) { return l.r.laba_bm !== null; }).length; o.sisa_awal = daftar.length ? daftar[0].sisa : 0; if (daftar.length) { o.saldo_awal = daftar[0].r.saldo_awal; o.saldo_akhir = daftar[daftar.length - 1].r.saldo_bersih; } else { o.saldo_awal = 0; o.saldo_akhir = 0; } return o; }
 function setuju_(dari, sampai) { return laporanAktif_().filter(function (l) { return l.status === STATUS.SETUJU && l.tanggal >= dari && l.tanggal <= sampai; }).map(paket_); }
 A['dash.data'] = { izin: ['dashboard', 'lihat'], fn: function (ctx, p) {
   var h = hariIni_(), dari = HT.sahTgl(p.dari) ? p.dari : HT.awalBulan(h), sampai = HT.sahTgl(p.sampai) ? p.sampai : h; if (dari > sampai || HT.selisihHari(dari, sampai) > 370) tolak_('Rentang tanggal tidak valid.');
@@ -954,7 +958,9 @@ A['dash.data'] = { izin: ['dashboard', 'lihat'], fn: function (ctx, p) {
     kas: akhir ? { tanggal: akhir.tanggal, saldo: paket_(akhir).r.saldo_bersih } : null, terbaru: terkirim_().slice(-6).reverse().map(function (l) { var k = paket_(l); return { id: k.id, tanggal: k.tanggal, pembuat: k.nama_pembuat, cash: k.r.cash, tempo: k.r.tempo, laba: k.r.laba_bersih, status: k.status, label: k.r.label }; }), hari_ini: lh ? lh.status : '', belum_dihitung: laporanAktif_().filter(function (l) { return l.tanggal >= dari && l.tanggal <= sampai && l.status !== STATUS.SETUJU; }).length };
 } };
 A['rekap.data'] = { izin: ['rekap', 'lihat'], fn: function (ctx, p) {
-  var h = hariIni_(), ac = HT.sahTgl(p.acuan) ? p.acuan : h, bulan = p.jenis === 'bulan', dari = bulan ? HT.awalBulan(ac) : HT.awalMinggu(ac, aturan_('hari_awal_minggu')), sampai = bulan ? HT.akhirBulan(ac) : HT.tambahHari(dari, 6);
+  var h = hariIni_(), ac = HT.sahTgl(p.acuan) ? p.acuan : h, bulan = p.jenis === 'bulan', dari = bulan ? HT.awalBulan(ac) : HT.awalMinggu(ac, aturan_('hari_awal_minggu')), tutup = bulan ? HT.akhirBulan(ac) : HT.tambahHari(dari, 6);
+  /* Rekap mingguan berakhir di hari kerja terakhir, kecuali ada laporan yang dibuat di hari libur. */
+  var sampai = bulan ? tutup : laporanAktif_().filter(function (l) { return l.tanggal >= dari && l.tanggal <= tutup; }).reduce(function (a, l) { return l.tanggal > a ? l.tanggal : a; }, HT.akhirKerja(dari, aturan_('hari_akhir_minggu')));
   var ld = bulan ? HT.tambahBulan(dari, -1) : HT.tambahHari(dari, -7), ls = HT.tambahHari(dari, -1), d = setuju_(dari, sampai);
   return { jenis: bulan ? 'bulan' : 'minggu', dari: dari, sampai: sampai, jumlah: jumlah_(d), lalu: jumlah_(setuju_(ld, ls)), baris: d.map(function (l) { return { id: l.id, tanggal: l.tanggal, r: l.r, belanja: l.belanja.map(function (b) { return { id_nama: b.id_nama, nama: b.nama, metode: b.metode, nominal: b.nominal || 0 }; }), ops: l.ops.map(function (o) { return { nama: o.nama, nominal: o.nominal || 0 }; }), cair: l.cair.map(function (c) { return { id_dapur: c.id_dapur, nama: c.nama, estimasi: c.estimasi || 0, realisasi: c.realisasi, potongan: c.potongan }; }) }; }), belum: laporanAktif_().filter(function (l) { return l.tanggal >= dari && l.tanggal <= sampai && l.status !== STATUS.SETUJU; }).map(function (l) { return { tanggal: l.tanggal, status: l.status }; }) };
 } };
@@ -969,7 +975,7 @@ function tandaMenu_(ctx) {
   if (boleh_(ctx, 'master', 'ubah')) ['NAMA_BELANJA', 'DAPUR'].forEach(function (t) { DB.semua(t).forEach(function (n) { if (hidup_(n) && Number(n.baru)) o.baru++; }); });
   if (boleh_(ctx, 'tempo', 'lihat')) terkirim_().forEach(function (l) { anak_('BELANJA', l.id_laporan).forEach(function (b) { if (b.metode === 'tempo' && b.jatuh_tempo <= h && Number(b.nominal || 0) > totalBayar_(b.id_belanja)) { if (b.jatuh_tempo < h) o.terlambat++; else o.jatuh++; } }); });
   if (boleh_(ctx, 'dokumen', 'setujui')) DB.semua('DE_DOKUMEN').forEach(function (d) { if (d.status === 'MENUNGGU_TTD') o.dokumen++; });
-  if (boleh_(ctx, 'laporan', 'tambah')) { var km = HT.tambahHari(h, -1); if (!lapTanggal_(km) && laporanAktif_().length) o.belum_isi = km; } return o;
+  if (boleh_(ctx, 'laporan', 'tambah')) { var km = HT.tambahHari(h, -1), aw = aturan_('hari_awal_minggu'), ak = aturan_('hari_akhir_minggu'); for (var i = 0; i < 6 && !HT.hariKerja(km, aw, ak); i++) km = HT.tambahHari(km, -1); if (!lapTanggal_(km) && laporanAktif_().length) o.belum_isi = km; } return o;
 }
 
 /* ===== Qr.gs ===== */
@@ -1060,7 +1066,7 @@ function isiDok_(jenis, acuan, kustom) {
     o.nama = 'Laporan Harian ' + k.tanggal; o.ringkas = 'Laporan ' + HT.tgl(k.tanggal, 'panjang') + ' · Laba bersih ' + HT.rupiah(r.laba_bersih);
   } else if (jenis === 'rekap') {
     var a = String(acuan).split('|'), d = A['rekap.data'].fn({}, { jenis: a[0], acuan: a[1] }), j = d.jumlah, nm = {}, dp = {}; if (!d.baris.length) tolak_('Belum ada laporan disetujui pada periode ini.'); if (d.belum.length) o.peringatan = d.belum.length + ' laporan pada periode ini belum disetujui dan tidak ikut dihitung.';
-    o.acuan = d.jenis + '|' + d.dari; p.JENIS_REKAP = d.jenis === 'bulan' ? 'Bulanan' : 'Mingguan'; p.PERIODE = d.jenis === 'bulan' ? HT.namaBulan(d.dari) : HT.rentang(d.dari, d.sampai); p.JUMLAH_HARI = j.hari; p.SALDO_AWAL = j.saldo_awal; p.SALDO_AKHIR = j.saldo_akhir; p.TOTAL_CASH = j.cash; p.TOTAL_OPERASIONAL = j.operasional; p.TOTAL_TEMPO = j.tempo; p.TOTAL_PENGELUARAN = j.keluar; p.TOTAL_PENCAIRAN = j.cair; p.TOTAL_POTONGAN = j.potongan; p.LABA_KOTOR = j.laba_kotor; p.LABA_BERSIH = j.laba_bersih;
+    o.acuan = d.jenis + '|' + d.dari; p.JENIS_REKAP = d.jenis === 'bulan' ? 'Bulanan' : 'Mingguan'; p.PERIODE = d.jenis === 'bulan' ? HT.namaBulan(d.dari) : HT.rentang(d.dari, d.sampai); p.JUMLAH_HARI = j.hari; p.SALDO_AWAL = j.saldo_awal; p.SALDO_AKHIR = j.saldo_akhir; p.TOTAL_CASH = j.cash; p.TOTAL_OPERASIONAL = j.operasional; p.TOTAL_TEMPO = j.tempo; p.TOTAL_PENGELUARAN = j.keluar; p.TOTAL_PENCAIRAN = j.cair; p.TOTAL_POTONGAN = j.potongan; p.LABA_KOTOR = j.laba_kotor; p.LABA_BERSIH = j.laba_bersih; p.LABA_BERAS_MINYAK = j.n_bm ? j.laba_bm : '';
     o.tabel.HARIAN = d.baris.map(function (b, i) { b.belanja.forEach(function (x) { var n = nm[x.id_nama] = nm[x.id_nama] || { NAMA: x.nama, CASH: 0, TEMPO: 0 }; n[x.metode === 'tempo' ? 'TEMPO' : 'CASH'] += x.nominal; }); b.cair.forEach(function (c) { var n = dp[c.id_dapur] = dp[c.id_dapur] || { NAMA: c.nama, ESTIMASI: 0, POTONGAN: 0, DITERIMA: 0 }; n.ESTIMASI += c.estimasi; n.POTONGAN += c.potongan; n.DITERIMA += c.realisasi === null ? 0 : c.realisasi - c.potongan; }); return { NO: i + 1, TANGGAL_BARIS: HT.tgl(b.tanggal, 'hari'), SALDO_AWAL: b.r.saldo_awal, CASH: b.r.cash, OPERASIONAL: b.r.operasional, TEMPO: b.r.tempo, PENCAIRAN: b.r.cair, LABA_KOTOR: b.r.laba_kotor, LABA_BERSIH: b.r.laba_bersih }; });
     var susun = function (x, f) { return Object.keys(x).map(function (q) { return x[q]; }).sort(function (u, v) { return f(v) - f(u); }).map(function (u, i) { u.NO = i + 1; return u; }); }; o.tabel.NAMA = susun(nm, function (u) { return u.CASH + u.TEMPO; }); o.tabel.DAPUR = susun(dp, function (u) { return u.ESTIMASI; });
     o.nama = 'Rekap ' + p.JENIS_REKAP + ' ' + d.dari; o.ringkas = 'Rekap ' + p.PERIODE + ' · Laba bersih ' + HT.rupiah(j.laba_bersih);
@@ -1325,7 +1331,7 @@ function isiContoh_(opsi) {
   var nm = {}, dp = {}; [['Beras', 'barang', 1], ['Minyak Goreng', 'barang', 1], ['Gula Pasir', 'barang', 0], ['Kacang Tanah', 'barang', 0], ['Tepung Terigu', 'barang', 0], ['Bawang Merah', 'barang', 0], ['Susu Kotak', 'barang', 0], ['Bu Nani Sayur', 'orang', 0], ['Bella Bumbu', 'toko', 0], ['Haji Mursid Daging', 'orang', 0], ['Buncis', 'barang', 0], ['Bi Enci Buah', 'orang', 0], ['Yayuk Telur', 'orang', 0], ['Tempe Pak Ujang', 'orang', 0]].forEach(function (x) { nm[x[0]] = A['master.simpan'].fn(cO, { nama: x[0], jenis: x[1], pantau: x[2] }).id; });
   [['Dapur Melati', 'Jl. Melati No. 12', 'Ibu Sari'], ['Dapur Kenanga', 'Jl. Kenanga No. 4', 'Pak Dedi'], ['Dapur Cempaka', 'Jl. Cempaka No. 27', 'Ibu Wulan'], ['Dapur Dahlia', 'Jl. Dahlia No. 9', 'Pak Yusuf']].forEach(function (x) { dp[x[0]] = A['master.simpan'].fn(cO, { tabel: 'dapur', nama: x[0], alamat: x[1], pic: x[2], wa: '' }).id; });
   if (!aturan_('usaha_alamat')) { simpanAturan_(cO, 'usaha_alamat', 'Jl. Raya Contoh No. 88'); }
-  var hari = []; for (var i = opsi.hari || 72; i >= 1; i--) { var t = HT.tambahHari(h, -i); if (HT.hariKe(t) !== 0) hari.push(t); } var nH = hari.length, sebelum = null;
+  var hari = []; for (var i = opsi.hari || 72; i >= 1; i--) { var t = HT.tambahHari(h, -i); if (HT.hariKerja(t, aturan_('hari_awal_minggu'), aturan_('hari_akhir_minggu'))) hari.push(t); } var nH = hari.length, sebelum = null;
   hari.forEach(function (t, n) {
     var tetap = CONTOH_TETAP[t], sisaHari = nH - 1 - n, d = {};
     _PALSU = t + 'T09:1' + antara(0, 9, 1) + ':00';

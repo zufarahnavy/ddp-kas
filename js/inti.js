@@ -14,6 +14,7 @@
     ik: function (n, k) { return '<svg class="ik' + (k ? ' ' + k : '') + '" aria-hidden="true"><use href="#i-' + n + '"/></svg>'; },
     rp: function (n) { return '<span class="n">' + HT.rupiah(n) + '</span>'; },
     rb: function (n) { return '<span class="n">' + HT.ribuan(n) + '</span>'; },
+    labaBm: function (j) { return j.n_bm ? '<div class="bm"><span>Laba beras &amp; minyak</span><b>' + HT.rupiah(j.laba_bm) + '</b></div>' : ''; },
     besar: function (n) { var t = HT.rupiah(n); return '<div class="angka" style="--p:' + t.length + '"><b class="' + (n < 0 ? 'neg' : '') + '">' + t + '</b></div>'; },
     gambar: function (u) { u = String(u || ''); return !u || /^(https?:|data:|blob:)/.test(u) ? u : u + '?v=' + (CFG.VERSI || '1'); },
     debounce: function (fn, ms) { var t; return function () { var a = arguments, s = this; clearTimeout(t); t = setTimeout(function () { fn.apply(s, a); }, ms); }; },

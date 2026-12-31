@@ -1,4 +1,4 @@
-# Panduan Pasang DDP Kas Harian 1.0.2
+# Panduan Pasang DDP Kas Harian 1.0.4
 
 Perlu waktu sekitar 40 sampai 60 menit, dikerjakan di laptop. Yang disiapkan: akun Google pemilik aplikasi, akun GitHub, dan `ddp-kas-harian-lengkap.zip`.
 
@@ -52,7 +52,7 @@ Klik Deploy, lalu salin URL yang berakhiran `/exec`.
 window.CONFIG = {
   GAS_API_URL: 'TEMPEL_URL_EXEC_ANDA_DI_SINI',
   MODE_DEMO: false,
-  VERSI: '1.0.2'
+  VERSI: '1.0.4'
 };
 ```
 
@@ -70,7 +70,7 @@ git config --global user.email "email-akun-github@contoh.com"
 ```bash
 git init
 git add .
-git commit -m "DDP Kas Harian 1.0.2"
+git commit -m "DDP Kas Harian 1.0.4"
 git branch -M main
 git remote add origin https://github.com/USERNAME/ddp-kas-harian.git
 git push -u origin main
@@ -85,7 +85,7 @@ GitHub tidak menerima password akun untuk `git push`. Pilih *Sign in with your b
 1. Buka alamat situs, masuk sebagai `owner`, lalu buat password baru.
 2. **Pengaturan, Akun saya.** Isi nama, jabatan, dan email aktif. Buat PIN tanda tangan 6 angka. Email dipakai untuk kode lupa password.
 3. **Pengaturan, Profil usaha.** Ganti logo, nama usaha, alamat, dan nomor WA. Isi **Alamat aplikasi** dengan alamat situs Anda sebelum menerbitkan dokumen, karena kode QR mengarah ke sana.
-4. **Pengaturan, Aturan laporan.** Isi saldo awal pertama, hari awal minggu, dan batas mengisi mundur.
+4. **Pengaturan, Aturan laporan.** Hitung uang kas yang benar-benar ada, lalu isi sebagai saldo awal pertama. Jangan menyalin angka dari laporan WA lama. Periksa juga hari awal minggu dan batas mengisi mundur.
 5. **Pengguna.** Buat minimal satu akun pengisi (KA Gudang & Akuntan) dan satu akun penyetuju (Manajer Operasional). Pembuat laporan tidak bisa menyetujui laporannya sendiri.
 6. Ingin berlatih dulu? **Pengaturan, Data dan cadangan, Isi data contoh.** Tekan **Hapus data contoh** sebelum mengisi laporan sungguhan. Tombol hapus mengosongkan semua laporan, termasuk yang Anda tambahkan sendiri selama latihan.
 
@@ -113,7 +113,18 @@ Bila Anda sudah punya DDP Kas Harian di spreadsheet lain, buka **Pengaturan, Dat
 
 Bila curiga ada yang menyalahgunakan sesi, jalankan fungsi `rotasiRahasiaSesi`. Semua orang akan diminta masuk ulang.
 
+## Aturan pencatatan yang perlu diketahui tim
+
+- **Biaya transfer, admin bank, dan parkir** dicatat di Operasional. Kolom Potongan hanya untuk uang yang dipotong dapur. Jangan mengurangi Dana tambahan untuk biaya yang sama, supaya uang kas tidak terpotong dua kali.
+- **Sisa kas dan dana tambahan** terisi otomatis dari laporan sebelumnya. Bila dana tambahan diubah, aplikasi meminta alasannya.
+- **Laporan pertama** belum punya sisa kas. Isi uang yang ada di satu tempat saja: Saldo awal pertama di Pengaturan, atau Dana tambahan di laporan pertama. Jangan keduanya.
+- **Satu minggu** dihitung dari Minggu sampai Kamis. Jumat dan Sabtu libur. Sisa kas Kamis menjadi sisa kas hari Minggu berikutnya. Harinya bisa diganti di Pengaturan, Aturan laporan.
+- **Laba beras dan minyak** tampil bersama laba bersih dan sudah termasuk di dalamnya. Angkanya muncul bila Pencairan beras dan minyak diisi di laporan. Laba ini hanya dikurangi pembelian cash dari nama yang saklar Pantau margin-nya menyala. Nama baru yang diawali kata Beras atau Minyak menyala sendiri.
+- **Jatuh tempo** selalu satu hari setelah belanja, termasuk Minggu dan tanggal merah. Tanggalnya bisa diganti per baris.
+
 ## Memperbarui aplikasi
+
+**Dari versi sebelumnya ke 1.0.4:** di server ganti `Config`, `Hitung`, `Akun`, `Laporan`, `Dokumen`, dan `Contoh`. Di tampilan ganti semua berkas kecuali `js/config.js`. Bila dari 1.0.0, nyalakan juga Pantau margin untuk beras dan minyak di Data Master.
 
 **Server:** ganti isi berkas `.gs`, jalankan `migrasiSkema`, lalu Deploy, *Kelola deployment*, ikon pensil, *Versi baru*, Deploy. Alamat `/exec` tidak berubah.
 

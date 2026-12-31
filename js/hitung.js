@@ -61,6 +61,9 @@ var HT = (function () {
   function akhirBulan(s) { var p = s.split('-').map(Number); return keIso(Date.UTC(p[0], p[1], 0)); }
   function tambahBulan(s, n) { var p = s.split('-').map(Number); return keIso(Date.UTC(p[0], p[1] - 1 + n, 1)); }
   function awalMinggu(s, mulai) { var g = (hariKe(s) - (mulai === undefined ? 1 : Number(mulai)) + 7) % 7; return tambahHari(s, -g); }
+  /* Hari kerja: dari hari awal minggu sampai hari kerja terakhir (0 = Minggu … 4 = Kamis). Sisanya libur. */
+  function akhirKerja(awal, akhir) { return tambahHari(awal, terisi(akhir) ? (Number(akhir) - hariKe(awal) + 7) % 7 : 6); }
+  function hariKerja(s, mulai, akhir) { return s <= akhirKerja(awalMinggu(s, mulai), akhir); }
   function tgl(s, gaya) {                       // 'pendek' 16 Des 2026 · 'hari' Rab, 16 Des 2026 · 'penuh' Rabu, 16 Desember 2026 · 'mini' 16 Des
     if (!sahTgl(s)) return '-'; var p = s.split('-').map(Number), h = HARI[hariKe(s)];
     if (gaya === 'mini') return p[2] + ' ' + BLN3[p[1] - 1];
@@ -114,6 +117,7 @@ var HT = (function () {
   /* ---------- pengurai teks WA / Excel ---------- */
   function rapi(s) { return String(s || '').replace(/[*_~`>]/g, ' ').replace(/[\u00a0\t]+/g, ' ').replace(/\s+/g, ' ').trim(); }
   function kunciNama(s) { return rapi(s).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
+  function kasPertama(k) { return !k.dari && !k.sisa && !k.diterima && !k.dibayar; }     // belum ada laporan, saldo awal, atau penyelesaian sebelumnya
   function pantauBaru(s) { return /^(beras|minyak)( |$)/.test(kunciNama(s)); }   // nama baru yang langsung ikut laba beras dan minyak
   function kapital(s) { s = rapi(s); return s.replace(/(^|\s)([a-z])/g, function (m, a, b) { return a + b.toUpperCase(); }); }
   var ANGKA = '(?:rp\\.?\\s*)?\\d[\\d.,]*(?:\\s*(?:rb|ribu|jt|juta))?(?:\\s*[+]\\s*(?:rp\\.?\\s*)?\\d[\\d.,]*)*';
@@ -199,7 +203,7 @@ var HT = (function () {
   }
 
   return { bulat: bulat, ribuan: ribuan, rupiah: rupiah, ringkasRp: ringkasRp, nominal: nominal, terisi: terisi, diterima: diterima, ringkas: ringkas, uraiTeks: uraiTeks, teksWA: teksWA, terbilang: terbilang,
-    kunciNama: kunciNama, pantauBaru: pantauBaru, kapital: kapital, sahTgl: sahTgl, tambahHari: tambahHari, selisihHari: selisihHari, hariKe: hariKe, awalBulan: awalBulan, akhirBulan: akhirBulan, tambahBulan: tambahBulan, awalMinggu: awalMinggu,
+    kunciNama: kunciNama, pantauBaru: pantauBaru, kasPertama: kasPertama, kapital: kapital, sahTgl: sahTgl, tambahHari: tambahHari, selisihHari: selisihHari, hariKe: hariKe, awalBulan: awalBulan, akhirBulan: akhirBulan, tambahBulan: tambahBulan, awalMinggu: awalMinggu, akhirKerja: akhirKerja, hariKerja: hariKerja,
     tgl: tgl, rentang: rentang, namaBulan: namaBulan, bacaTgl: bacaTgl, BLN: BLN, BLN3: BLN3, HARI: HARI };
 })();
 if (typeof window !== 'undefined') window.HT = HT;
